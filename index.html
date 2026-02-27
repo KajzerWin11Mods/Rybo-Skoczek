@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rybo Skoczek: The Legend Returns</title>
+    <style>
+        :root { --gui-color: #00d2ff; }
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #000810; color: white; user-select: none; touch-action: manipulation; }
+        canvas { display: block; position: absolute; top: 0; left: 0; }
+
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; z-index: 100; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); }
+        .center-box { background: #001220; padding: 25px; border: 3px solid var(--gui-color); width: 90%; max-width: 600px; text-align: center; border-radius: 15px; box-sizing: border-box; }
+        
+        h1 { font-family: 'Impact'; font-size: clamp(2rem, 7vw, 3.5rem); color: var(--gui-color); margin: 0 0 15px 0; text-shadow: 3px 3px 0 #000; }
+        
+        .btn { 
+            width: 100%; padding: 14px; font-size: 1.1rem; font-weight: bold; background: #000; 
+            border: 2px solid var(--gui-color); color: var(--gui-color); cursor: pointer; 
+            margin-bottom: 10px; border-radius: 8px; transition: 0.2s; text-transform: uppercase;
+        }
+        .btn:hover { background: var(--gui-color); color: #000; }
+        .btn-alt { border-color: #ff3333; color: #ff3333; }
+
+        #account-info { position: absolute; top: 10px; right: 10px; font-size: 1.1rem; color: gold; z-index: 500; font-weight: bold; }
+        #hud { position: absolute; top: 8%; width: 100%; text-align: center; font-size: 6rem; font-family: 'Impact'; color: var(--gui-color); display: none; z-index: 50; pointer-events: none; }
+        #start-prompt { position: absolute; top: 50%; width: 100%; text-align: center; font-size: 2rem; font-family: 'Impact'; color: white; z-index: 60; text-shadow: 0 0 10px var(--gui-color); display: none; transform: translateY(-50%); }
+        
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; padding: 10px; background: #000; border: 1px solid var(--gui-color); color: white; cursor: pointer; border-radius: 5px; font-size: 0.8rem; font-weight: bold; }
+        .tab-btn.active { background: var(--gui-color); color: #000; }
+
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-height: 350px; overflow-y: auto; padding: 10px; }
+        .item { background: #111; border: 1px solid #333; padding: 12px; border-radius: 8px; cursor: pointer; text-align: center; }
+        .item.active-eq { border-color: gold; box-shadow: 0 0 10px gold; }
+        .item b { display: block; font-size: 0.9rem; margin-top: 5px; color: #fff; }
+        .item small { color: #aaa; }
+
+        .hidden { display: none !important; }
+        input { width: 100%; padding: 12px; margin: 8px 0; background: #000; border: 1px solid var(--gui-color); color: white; border-radius: 5px; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+
+    <div id="account-info">👤 <span id="u-name">---</span> | 💰 <span id="u-pts">0</span></div>
+    <div id="hud">0</div>
+    <div id="start-prompt">KLIKNIJ, ABY ZACZĄĆ</div>
+
+    <div id="auth-menu" class="overlay">
+        <div class="center-box">
+            <h1>RYBO SKOCZEK</h1>
+            <input type="text" id="l-name" placeholder="LOGIN">
+            <input type="password" id="l-pass" placeholder="HASŁO">
+            <button class="btn" onclick="tryLogin()">ZALOGUJ</button>
+            <button class="btn" style="border-color: gold; color: gold" onclick="showScreen('reg-menu')">REJESTRACJA</button>
+            <button class="btn btn-alt" onclick="loginGuest()">GRAJ JAKO GOŚĆ</button>
+        </div>
+    </div>
+
+    <div id="reg-menu" class="overlay hidden">
+        <div class="center-box">
+            <h1 style="color: gold;">REJESTRACJA</h1>
+            <p>Tylko po rejestracji otrzymasz UNIKATY!</p>
+            <input type="text" id="r-name" placeholder="TWÓJ LOGIN">
+            <input type="password" id="r-pass" placeholder="TWOJE HASŁO">
+            <button class="btn" style="border-color: gold; color: gold" onclick="tryRegister()">STWÓRZ KONTO</button>
+            <button class="btn btn-alt" onclick="showScreen('auth-menu')">POWRÓT</button>
+        </div>
+    </div>
+
+    <div id="main-menu" class="overlay hidden">
+        <div class="center-box">
+            <h1>MENU</h1>
+            <button class="btn" onclick="showScreen('level-menu')">GRAJ</button>
+            <button class="btn" onclick="openStore('EQ')">EKWIPUNEK</button>
+            <button class="btn" onclick="openStore('SHOP')">SKLEP</button>
+            <button class="btn btn-alt" onclick="location.reload()">WYLOGUJ</button>
+        </div>
+    </div>
+
+    <div id="store-overlay" class="overlay hidden">
+        <div class="center-box">
+            <h2 id="store-title" style="color: gold; font-family: Impact; margin-bottom: 10px;">SKLEP</h2>
+            <div class="tabs">
+                <button class="tab-btn active" id="tab-fish" onclick="setTab('fish')">RYBY</button>
+                <button class="tab-btn" id="tab-shape" onclick="setTab('shape')">KSZTAŁTY</button>
+                <button class="tab-btn" id="tab-pipe" onclick="setTab('pipe')">FILARY</button>
+            </div>
+            <div id="item-grid" class="grid"></div>
+            <button class="btn btn-alt" style="margin-top: 15px;" onclick="showScreen('main-menu')">POWRÓT</button>
+        </div>
+    </div>
+
+    <div id="level-menu" class="overlay hidden">
+        <div class="center-box">
+            <h1>POZIOM</h1>
+            <button class="btn" onclick="prepareGame(450, 2.8)">ŁATWY</button>
+            <button class="btn" onclick="prepareGame(280, 5.2)">ŚREDNI</button>
+            <button class="btn" onclick="prepareGame(170, 8.8)">TRUDNY</button>
+            <button class="btn btn-alt" onclick="showScreen('main-menu')">WRÓĆ</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let db = JSON.parse(localStorage.getItem('rs_v7_users')) || {};
+        let curUser = null, gameState = 'MENU', score = 0, fishY, fishV, pipes = [], config = {}, storeMode = 'SHOP', currentTab = 'fish';
+
+        // PRZYWRÓCONA PEŁNA LISTA PRZEDMIOTÓW
+        const ITEMS = {
+            fish: [
+                {id:'F0', n:'Płotka', p:0, c:'orange'}, {id:'F1', n:'Neonówka', p:50, c:'#0ff'}, {id:'F2', n:'Złota Rybka', p:100, c:'gold'},
+                {id:'F3', n:'Krwawy Murek', p:150, c:'#f33'}, {id:'F4', n:'Głębinowy Koszmar', p:200, c:'#114'}, {id:'F5', n:'Szmaragd', p:250, c:'#2e8b57'},
+                {id:'F6', n:'Cyberpunk', p:300, c:'#ff00ff'}, {id:'F7', n:'Lawenda', p:350, c:'#e6e6fa'}, {id:'F8', n:'Słoneczny Blask', p:400, c:'#fffacd'},
+                {id:'F9', n:'Mroczna Materia', p:450, c:'#483d8b'}, {id:'F10', n:'Błękitna Laguna', p:500, c:'#00ced1'}, {id:'F11', n:'Magma', p:550, c:'#ff4500'},
+                {id:'F12', n:'Radioaktywny', p:600, c:'#adff2f'}, {id:'F13', n:'Widmo', p:650, c:'#f0f8ff'}, {id:'F14', n:'Czekolada', p:700, c:'#8b4513'},
+                {id:'fish_Kosmos', n:'KOSMOS (UNI)', p:999, c:'#4b0082', un:true}
+            ],
+            shape: [
+                {id:'S0', n:'Kula', p:0}, {id:'S1', n:'Trójkąt', p:40}, {id:'S2', n:'Kwadrat', p:80},
+                {id:'S3', n:'Gwiazda Ninja', p:120}, {id:'S4', n:'Hexagon', p:160}, {id:'S5', n:'Serce', p:200},
+                {id:'S6', n:'Romb', p:240}, {id:'S7', n:'Półksiężyc', p:280}, {id:'S8', n:'Piorun', p:320},
+                {id:'S9', n:'Krzyż', p:360}, {id:'S10', n:'Łezka', p:400}, {id:'S11', n:'Trapez', p:440},
+                {id:'S12', n:'Shuriken', p:480}, {id:'S13', n:'Tarcza', p:520}, {id:'S14', n:'Kapsuła', p:560},
+                {id:'shape_Diament', n:'DIAMENT (UNI)', p:999, un:true}
+            ],
+            pipe: [
+                {id:'P0', n:'Zielony Mech', p:0, c:'#2ecc71'}, {id:'P1', n:'Rdzawe Żelazo', p:60, c:'#8b4513'}, {id:'P2', n:'Lód Arktyczny', p:120, c:'#00f2ff'},
+                {id:'P3', n:'Gorąca Lawa', p:180, c:'#ff4500'}, {id:'P4', n:'Złota Kolumna', p:240, c:'#ffd700'}, {id:'P5', n:'Obsydian', p:300, c:'#2c3e50'},
+                {id:'P6', n:'Ceglany Mur', p:360, c:'#e74c3c'}, {id:'P7', n:'Bambusowy Gaj', p:420, c:'#27ae60'}, {id:'P8', n:'Neonowa Rura', p:480, c:'#f1c40f'},
+                {id:'P9', n:'Marmur', p:540, c:'#ecf0f1'}, {id:'P10', n:'Ciemne Drewno', p:600, c:'#3e2723'}, {id:'P11', n:'Stalowa Belka', p:660, c:'#95a5a6'},
+                {id:'P12', n:'Kryształ', p:720, c:'#9b59b6'}, {id:'P13', n:'Piasek', p:780, c:'#f39c12'}, {id:'P14', n:'Woda', p:840, c:'#3498db'}
+            ]
+        };
+
+        function showScreen(id) {
+            document.querySelectorAll('.overlay').forEach(o => o.classList.add('hidden'));
+            if(id !== 'none') document.getElementById(id).classList.remove('hidden');
+        }
+
+        function tryRegister() {
+            const n = document.getElementById('r-name').value.trim(), p = document.getElementById('r-pass').value.trim();
+            if(!n || !p) return alert("Wpisz dane!");
+            if(db[n]) return alert("Konto już istnieje!");
+            db[n] = {pass:p, pts:0, owned:['F0','S0','P0','fish_Kosmos','shape_Diament'], act:{fish:'F0',shape:'S0',pipe:'P0'}};
+            saveDB(); alert("Zarejestrowano! Odblokowałeś unikatowy DIAMENT i KOSMOS."); showScreen('auth-menu');
+        }
+
+        function loginGuest() {
+            curUser = "Gosc_" + Math.floor(Math.random()*1000);
+            db[curUser] = {pass:"", pts:0, owned:['F0','S0','P0'], act:{fish:'F0',shape:'S0',pipe:'P0'}};
+            login();
+        }
+
+        function tryLogin() {
+            const n = document.getElementById('l-name').value, p = document.getElementById('l-pass').value;
+            if(db[n] && db[n].pass === p) { curUser = n; login(); } else alert("Błędne dane!");
+        }
+
+        function login() {
+            document.getElementById('u-name').innerText = curUser.startsWith("Gosc") ? "GOŚĆ" : curUser.toUpperCase();
+            document.getElementById('u-pts').innerText = db[curUser].pts;
+            showScreen('main-menu');
+        }
+
+        function saveDB() { localStorage.setItem('rs_v7_users', JSON.stringify(db)); }
+
+        function setTab(t) {
+            currentTab = t;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-'+t).classList.add('active');
+            renderStore();
+        }
+
+        function openStore(mode) {
+            storeMode = mode;
+            document.getElementById('store-title').innerText = mode === 'SHOP' ? 'SKLEP' : 'EKWIPUNEK';
+            setTab('fish');
+            showScreen('store-overlay');
+        }
+
+        function renderStore() {
+            const grid = document.getElementById('item-grid'); grid.innerHTML = '';
+            ITEMS[currentTab].forEach(i => {
+                const isOwned = db[curUser].owned.includes(i.id);
+                if(storeMode === 'EQ' && !isOwned) return;
+                if(storeMode === 'SHOP' && isOwned) return;
+
+                const div = document.createElement('div');
+                div.className = `item ${db[curUser].act[currentTab] === i.id ? 'active-eq' : ''}`;
+                const previewColor = i.c || (currentTab === 'shape' ? '#fff' : '#444');
+                div.innerHTML = `<div style="width:20px;height:20px;background:${previewColor};margin:auto;border-radius:4px"></div>
+                                 <b>${i.n}</b><small>${isOwned ? 'POSIADASZ' : i.p + ' PKT'}</small>`;
+                div.onclick = () => {
+                    if(isOwned) { db[curUser].act[currentTab] = i.id; }
+                    else if(db[curUser].pts >= i.p) {
+                        db[curUser].pts -= i.p; db[curUser].owned.push(i.id); db[curUser].act[currentTab] = i.id;
+                    } else { alert("Za mało punktów!"); }
+                    document.getElementById('u-pts').innerText = db[curUser].pts;
+                    saveDB(); renderStore();
+                };
+                grid.appendChild(div);
+            });
+        }
+
+        function prepareGame(g, s) {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            config = { gap: g, speed: s }; fishY = canvas.height / 2; fishV = 0; pipes = []; score = 0;
+            gameState = 'WAITING'; showScreen('none');
+            document.getElementById('start-prompt').style.display = 'block';
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('hud').innerText = "0";
+        }
+
+        function drawPlayer(x, y) {
+            const fish = ITEMS.fish.find(i => i.id === db[curUser].act.fish) || ITEMS.fish[0];
+            const shapeId = db[curUser].act.shape;
+            ctx.fillStyle = fish.c;
+            if(fish.un || shapeId === 'shape_Diament') { ctx.shadowBlur = 20; ctx.shadowColor = fish.c; }
+            
+            ctx.beginPath();
+            if(shapeId === 'S0') ctx.arc(x, y, 20, 0, Math.PI*2);
+            else if(shapeId === 'S1') { ctx.moveTo(x, y-22); ctx.lineTo(x+22, y+20); ctx.lineTo(x-22, y+20); }
+            else if(shapeId === 'shape_Diament') {
+                ctx.moveTo(x, y-28); ctx.lineTo(x+18, y); ctx.lineTo(x, y+28); ctx.lineTo(x-18, y);
+            } else if(shapeId === 'S3') { // Gwiazda
+                for(let i=0; i<5; i++) {
+                    ctx.lineTo(x+Math.cos((18+i*72)/180*Math.PI)*22, y-Math.sin((18+i*72)/180*Math.PI)*22);
+                    ctx.lineTo(x+Math.cos((54+i*72)/180*Math.PI)*10, y-Math.sin((54+i*72)/180*Math.PI)*10);
+                }
+            } else ctx.rect(x-20, y-20, 40, 40);
+            ctx.fill(); ctx.shadowBlur = 0;
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            if(gameState === 'WAITING' || gameState === 'PLAYING') {
+                if(gameState === 'PLAYING') {
+                    fishV += 0.20; fishY += fishV; // WOLNIEJSZE OPADANIE
+                    if(pipes.length === 0 || pipes[pipes.length-1].x < canvas.width - 450) {
+                        pipes.push({x: canvas.width, h: Math.random() * (canvas.height - config.gap - 200) + 100, p: false});
+                    }
+                    pipes.forEach(p => {
+                        p.x -= config.speed;
+                        ctx.fillStyle = ITEMS.pipe.find(i => i.id === db[curUser].act.pipe)?.c || '#2ecc71';
+                        ctx.fillRect(p.x, 0, 85, p.h);
+                        ctx.fillRect(p.x, p.h + config.gap, 85, canvas.height);
+                        if(150+18 > p.x && 150-18 < p.x+85 && (fishY-16 < p.h || fishY+16 > p.h+config.gap)) {
+                            gameState = 'MENU'; db[curUser].pts += score; saveDB(); login();
+                        }
+                        if(!p.p && p.x < 150) { score++; p.p = true; document.getElementById('hud').innerText = score; }
+                    });
+                    pipes = pipes.filter(p => p.x > -100);
+                    if(fishY > canvas.height || fishY < 0) { gameState = 'MENU'; db[curUser].pts += score; saveDB(); login(); }
+                }
+                drawPlayer(150, fishY);
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        const handleAction = () => {
+            if(gameState === 'WAITING') { gameState = 'PLAYING'; document.getElementById('start-prompt').style.display = 'none'; }
+            if(gameState === 'PLAYING') fishV = -6.0;
+        };
+        window.addEventListener('mousedown', handleAction);
+        window.addEventListener('touchstart', (e) => { e.preventDefault(); handleAction(); }, {passive:false});
+        window.addEventListener('keydown', (e) => { if(e.code === 'Space') handleAction(); });
+        gameLoop();
+    </script>
+</body>
+</html>
